@@ -12,6 +12,7 @@ use Leantime\Core\Db\Db as DbCore;
 use Leantime\Core\Events\DispatchesEvents as EventhelperCore;
 use Leantime\Core\Support\Avatarcreator;
 use Leantime\Domain\Auth\Models\Roles;
+use Leantime\Domain\Teams\Repositories\Teams as TeamsRepository;
 use Leantime\Domain\Users\Repositories\Users as UserRepository;
 use SVG\SVG;
 
@@ -38,7 +39,8 @@ class Projects
         protected Environment $config,
         protected DbCore $db,
         protected Avatarcreator $avatarcreator,
-        protected DatabaseHelper $dbHelper
+        protected DatabaseHelper $dbHelper,
+        protected TeamsRepository $teamsRepository,
     ) {
         $this->config = $config;
         $this->db = $db;
@@ -311,7 +313,19 @@ class Projects
                             ->whereColumn('project.clientId', 'requestingUser.clientId');
                     })
                     ->orWhere('project.psettings', 'all')
-                    ->orWhere('requestingUser.role', '>=', 40);
+                    ->orWhere('requestingUser.role', '>=', 40)
+                    ->orWhereExists(function ($q3) use ($userId) {
+                        $q3->from('zp_team_members')
+                            ->join('zp_team_project', 'zp_team_members.teamId', '=', 'zp_team_project.teamId')
+                            ->where('zp_team_members.userId', $userId)
+                            ->whereColumn('zp_team_project.projectId', 'project.id');
+                    })
+                    ->orWhereExists(function ($q4) use ($userId) {
+                        $q4->from('zp_team_members')
+                            ->join('zp_team_client', 'zp_team_members.teamId', '=', 'zp_team_client.teamId')
+                            ->where('zp_team_members.userId', $userId)
+                            ->whereColumn('zp_team_client.clientId', 'project.clientId');
+                    });
             });
         } elseif ($accessStatus == 'clients') {
             $query->where(function ($q) use ($userId) {
@@ -322,7 +336,22 @@ class Projects
                     });
             });
         } else {
-            $query->where('relation.userId', $userId);
+            // Default: projects directly assigned OR accessible via teams
+            $query->where(function ($q) use ($userId) {
+                $q->where('relation.userId', $userId)
+                    ->orWhereExists(function ($q2) use ($userId) {
+                        $q2->from('zp_team_members')
+                            ->join('zp_team_project', 'zp_team_members.teamId', '=', 'zp_team_project.teamId')
+                            ->where('zp_team_members.userId', $userId)
+                            ->whereColumn('zp_team_project.projectId', 'project.id');
+                    })
+                    ->orWhereExists(function ($q3) use ($userId) {
+                        $q3->from('zp_team_members')
+                            ->join('zp_team_client', 'zp_team_members.teamId', '=', 'zp_team_client.teamId')
+                            ->where('zp_team_members.userId', $userId)
+                            ->whereColumn('zp_team_client.clientId', 'project.clientId');
+                    });
+            });
         }
 
         if ($projectStatus == 'open') {
@@ -411,6 +440,18 @@ class Projects
                     ->orWhere(function ($q2) use ($clientId) {
                         $q2->where('project.psettings', 'clients')
                             ->where('project.clientId', $clientId);
+                    })
+                    ->orWhereExists(function ($q3) use ($userId) {
+                        $q3->from('zp_team_members')
+                            ->join('zp_team_project', 'zp_team_members.teamId', '=', 'zp_team_project.teamId')
+                            ->where('zp_team_members.userId', $userId)
+                            ->whereColumn('zp_team_project.projectId', 'project.id');
+                    })
+                    ->orWhereExists(function ($q4) use ($userId) {
+                        $q4->from('zp_team_members')
+                            ->join('zp_team_client', 'zp_team_members.teamId', '=', 'zp_team_client.teamId')
+                            ->where('zp_team_members.userId', $userId)
+                            ->whereColumn('zp_team_client.clientId', 'project.clientId');
                     });
             })
             ->where(function ($q) {
@@ -895,11 +936,27 @@ class Projects
         }
 
         // Select users are allowed to see project
-        return $this->connection->table('zp_relationuserproject')
+        $directMember = $this->connection->table('zp_relationuserproject')
             ->join('zp_projects', 'zp_relationuserproject.projectId', '=', 'zp_projects.id')
             ->where('userId', $userId)
             ->where('zp_relationuserproject.projectId', $projectId)
             ->exists();
+
+        if ($directMember) {
+            return true;
+        }
+
+        // Team → project assignment grants access
+        if ($this->teamsRepository->isUserInTeamAssignedToProject($userId, $projectId)) {
+            return true;
+        }
+
+        // Team → client assignment grants access to all projects belonging to that client
+        if (! empty($project['clientId']) && $this->teamsRepository->isUserInTeamAssignedToClient($userId, (int) $project['clientId'])) {
+            return true;
+        }
+
+        return false;
     }
 
     /**

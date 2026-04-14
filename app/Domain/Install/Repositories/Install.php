@@ -81,6 +81,7 @@ class Install
         30413,
         30500,
         30501,
+        30502,
     ];
 
     /**
@@ -2493,6 +2494,64 @@ class Install
             Log::error('Migration 30501: '.$e->getMessage());
 
             return ['Migration 30501 failed: '.$e->getMessage()];
+        }
+
+        return true;
+    }
+
+    /**
+     * Migration 30502: Add teams feature tables (zp_teams, zp_team_members, zp_team_project, zp_team_client).
+     */
+    public function update_sql_30502(): bool|array
+    {
+        try {
+            if (! Schema::hasTable('zp_teams')) {
+                Schema::create('zp_teams', function (Blueprint $table) {
+                    $table->id();
+                    $table->string('name', 100);
+                    $table->text('description')->nullable();
+                    $table->dateTime('created');
+                    $table->dateTime('modified');
+                });
+            }
+
+            if (! Schema::hasTable('zp_team_members')) {
+                Schema::create('zp_team_members', function (Blueprint $table) {
+                    $table->id();
+                    $table->integer('teamId');
+                    $table->integer('userId');
+                    $table->dateTime('created');
+
+                    $table->unique(['teamId', 'userId'], 'uq_team_members');
+                    $table->index(['userId'], 'idx_team_members_userId');
+                });
+            }
+
+            if (! Schema::hasTable('zp_team_project')) {
+                Schema::create('zp_team_project', function (Blueprint $table) {
+                    $table->id();
+                    $table->integer('teamId');
+                    $table->integer('projectId');
+
+                    $table->unique(['teamId', 'projectId'], 'uq_team_project');
+                    $table->index(['projectId'], 'idx_team_project_projectId');
+                });
+            }
+
+            if (! Schema::hasTable('zp_team_client')) {
+                Schema::create('zp_team_client', function (Blueprint $table) {
+                    $table->id();
+                    $table->integer('teamId');
+                    $table->integer('clientId');
+
+                    $table->unique(['teamId', 'clientId'], 'uq_team_client');
+                    $table->index(['clientId'], 'idx_team_client_clientId');
+                });
+            }
+        } catch (\Exception $e) {
+            Log::error('Migration 30502: '.$e->getMessage());
+
+            return ['Migration 30502 failed: '.$e->getMessage()];
         }
 
         return true;

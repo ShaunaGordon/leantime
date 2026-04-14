@@ -16,6 +16,7 @@ use Leantime\Domain\Files\Services\Files as FileService;
 use Leantime\Domain\Projects\Repositories\Projects as ProjectRepository;
 use Leantime\Domain\Projects\Services\Projects as ProjectService;
 use Leantime\Domain\Setting\Repositories\Setting as SettingRepository;
+use Leantime\Domain\Teams\Services\Teams as TeamsService;
 use Leantime\Domain\Users\Repositories\Users as UserRepository;
 
 class ShowClient extends Controller
@@ -30,6 +31,8 @@ class ShowClient extends Controller
 
     private FileService $fileService;
 
+    private TeamsService $teamsService;
+
     /**
      * init - initialize private variables
      */
@@ -38,13 +41,15 @@ class ShowClient extends Controller
         SettingRepository $settingsRepo,
         ProjectService $projectService,
         CommentService $commentService,
-        FileService $fileService
+        FileService $fileService,
+        TeamsService $teamsService
     ) {
         $this->clientRepo = $clientRepo;
         $this->settingsRepo = $settingsRepo;
         $this->projectService = $projectService;
         $this->commentService = $commentService;
         $this->fileService = $fileService;
+        $this->teamsService = $teamsService;
 
         if (! session()->exists('lastPage')) {
             session(['lastPage' => BASE_URL.'/clients/showAll']);
@@ -154,6 +159,8 @@ class ShowClient extends Controller
             $this->tpl->assign('users', app()->make(UserRepository::class));
             $this->tpl->assign('clientProjects', $project->getClientProjects($id));
             $this->tpl->assign('files', $this->fileService->getFilesByModule('client', $id));
+            $this->tpl->assign('assignedTeams', $this->teamsService->getTeamsForClient((int) $id));
+            $this->tpl->assign('availableTeams', $this->teamsService->getUnassignedTeamsForClient((int) $id));
 
             return $this->tpl->display('clients.showClient');
         } else {

@@ -18,6 +18,7 @@ use Leantime\Domain\Notifications\Models\Notification;
 use Leantime\Domain\Projects\Repositories\Projects as ProjectRepository;
 use Leantime\Domain\Projects\Services\Projects as ProjectService;
 use Leantime\Domain\Setting\Repositories\Setting as SettingRepository;
+use Leantime\Domain\Teams\Services\Teams as TeamsService;
 use Leantime\Domain\Tickets\Services\Tickets as TicketService;
 use Leantime\Domain\Users\Repositories\Users as UserRepository;
 
@@ -47,6 +48,8 @@ class ShowProject extends Controller
 
     private MenuRepository $menuRepo;
 
+    private TeamsService $teamsService;
+
     /**
      * init - initialize private variables
      */
@@ -61,7 +64,8 @@ class ShowProject extends Controller
         ClientRepository $clientsRepo,
         FileRepository $fileRepo,
         CommentRepository $commentsRepo,
-        MenuRepository $menuRepo
+        MenuRepository $menuRepo,
+        TeamsService $teamsService
     ) {
 
         Auth::authOrRedirect([Roles::$owner, Roles::$admin, Roles::$manager]);
@@ -71,6 +75,7 @@ class ShowProject extends Controller
         $this->commentService = $commentService;
         $this->fileService = $fileService;
         $this->ticketService = $ticketService;
+        $this->teamsService = $teamsService;
 
         // repositories
         $this->settingsRepo = $settingsRepo;
@@ -291,6 +296,8 @@ class ShowProject extends Controller
             // Assign vars
             $this->tpl->assign('availableUsers', $this->userRepo->getAll());
             $this->tpl->assign('clients', $this->clientsRepo->getAll());
+            $this->tpl->assign('assignedTeams', $this->teamsService->getTeamsForProject($id));
+            $this->tpl->assign('availableTeams', $this->teamsService->getUnassignedTeamsForProject($id));
 
             $this->tpl->assign('todoStatus', $this->ticketService->getStatusLabels());
 

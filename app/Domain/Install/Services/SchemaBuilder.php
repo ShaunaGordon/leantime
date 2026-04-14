@@ -57,6 +57,10 @@ class SchemaBuilder
         $this->createAccessTokensTable();
         $this->createJobsTable();
         $this->createRecurringPatternsTable();
+        $this->createTeamsTable();
+        $this->createTeamMembersTable();
+        $this->createTeamProjectTable();
+        $this->createTeamClientTable();
     }
 
     /**
@@ -826,6 +830,66 @@ class SchemaBuilder
             $table->tinyInteger('enabled')->default(1);
 
             $table->index(['entityId'], 'idx_recurring_patterns_entityId');
+        });
+    }
+
+    /**
+     * Create zp_teams table.
+     */
+    private function createTeamsTable(): void
+    {
+        Schema::create('zp_teams', function (Blueprint $table) {
+            $table->id();
+            $table->string('name', 100);
+            $table->text('description')->nullable();
+            $table->dateTime('created');
+            $table->dateTime('modified');
+        });
+    }
+
+    /**
+     * Create zp_team_members table (users belonging to a team).
+     */
+    private function createTeamMembersTable(): void
+    {
+        Schema::create('zp_team_members', function (Blueprint $table) {
+            $table->id();
+            $table->integer('teamId');
+            $table->integer('userId');
+            $table->dateTime('created');
+
+            $table->unique(['teamId', 'userId'], 'uq_team_members');
+            $table->index(['userId'], 'idx_team_members_userId');
+        });
+    }
+
+    /**
+     * Create zp_team_project table (teams assigned to projects).
+     */
+    private function createTeamProjectTable(): void
+    {
+        Schema::create('zp_team_project', function (Blueprint $table) {
+            $table->id();
+            $table->integer('teamId');
+            $table->integer('projectId');
+
+            $table->unique(['teamId', 'projectId'], 'uq_team_project');
+            $table->index(['projectId'], 'idx_team_project_projectId');
+        });
+    }
+
+    /**
+     * Create zp_team_client table (teams assigned to clients, granting access to all client projects).
+     */
+    private function createTeamClientTable(): void
+    {
+        Schema::create('zp_team_client', function (Blueprint $table) {
+            $table->id();
+            $table->integer('teamId');
+            $table->integer('clientId');
+
+            $table->unique(['teamId', 'clientId'], 'uq_team_client');
+            $table->index(['clientId'], 'idx_team_client_clientId');
         });
     }
 }

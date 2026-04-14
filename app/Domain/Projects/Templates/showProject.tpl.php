@@ -209,6 +209,68 @@ $state = $tpl->get('state');
 
                 </form>
 
+                <?php /* ---- Team assignments ---- */ ?>
+                <hr style="margin: 20px 0;" />
+                <h4 class="widgettitle title-light">
+                    <span class="fa fa-user-group"></span>
+                    <?= $tpl->__('teams.assigned_teams') ?>
+                </h4>
+
+                <div id="project-team-list">
+                    <?php if (count($tpl->get('assignedTeams')) === 0): ?>
+                        <p class="stdformHint"><?= $tpl->__('teams.no_teams_assigned') ?></p>
+                    <?php else: ?>
+                        <table class="table table-bordered table-sm" style="margin-bottom:10px;">
+                            <thead>
+                                <tr>
+                                    <th><?= $tpl->__('teams.name') ?></th>
+                                    <th><?= $tpl->__('teams.members') ?></th>
+                                    <th></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($tpl->get('assignedTeams') as $team): ?>
+                                    <tr>
+                                        <td><?= htmlspecialchars($team['name']) ?></td>
+                                        <td><?= (int) $team['memberCount'] ?></td>
+                                        <td>
+                                            <button class="btn btn-danger btn-xs"
+                                                    hx-post="<?= BASE_URL ?>/hx/teams/projectTeams/removeTeam"
+                                                    hx-vals='{"teamId": "<?= $team['id'] ?>", "projectId": "<?= $project['id'] ?>"}'
+                                                    hx-target="#project-team-list"
+                                                    hx-swap="innerHTML">
+                                                <i class="fa fa-times"></i>
+                                            </button>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    <?php endif; ?>
+
+                    <?php if (count($tpl->get('availableTeams')) > 0): ?>
+                        <div style="display:flex; gap:8px; align-items:flex-end; margin-top:8px;">
+                            <div style="flex:1;">
+                                <label for="addTeamId"><?= $tpl->__('teams.add_team') ?></label>
+                                <select id="addTeamId" class="formControl">
+                                    <option value="">-- <?= $tpl->__('teams.select_team') ?> --</option>
+                                    <?php foreach ($tpl->get('availableTeams') as $team): ?>
+                                        <option value="<?= $team['id'] ?>"><?= htmlspecialchars($team['name']) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <button class="btn btn-default"
+                                    hx-post="<?= BASE_URL ?>/hx/teams/projectTeams/addTeam"
+                                    hx-include="#addTeamId"
+                                    hx-vals='{"projectId": "<?= $project['id'] ?>"}'
+                                    hx-target="#project-team-list"
+                                    hx-swap="innerHTML">
+                                <i class="fa fa-plus"></i> <?= $tpl->__('teams.add') ?>
+                            </button>
+                        </div>
+                    <?php endif; ?>
+                </div>
+
             </div>
 
             <div id="integrations">
